@@ -1,6 +1,8 @@
 """Check or watch QFX showtimes from a terminal. Requires Python 3.12+."""
 
 import argparse
+from contextlib import ExitStack, contextmanager
+from urllib.parse import urlsplit
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from getpass import GetPassWarning, getpass
@@ -13,7 +15,7 @@ import time
 import unicodedata
 import warnings
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 GUIDE = "https://github.com/SuhanVerse/qfx-movie-tracker/blob/main/SETUP.md"
 NEPAL = timezone(timedelta(hours=5, minutes=45))
 SITE = "https://www.qfxcinemas.com"
@@ -76,6 +78,27 @@ def request(host, path, headers, body=None):
         conn.close()
 
 
+def listing(payload, page=1, allow_multiple=False):
+    if not isinstance(payload, dict):
+        raise Problem("Unexpected QFX response.")
+    records = payload.get("Records")
+    if payload.get("status") is not True or not isinstance(records, dict):
+        raise Problem("QFX rejected the request or changed the listing format.")
+    rows = records.get("data")
+    pages = records.get("pagination", {})
+    if not isinstance(rows, list) or not isinstance(pages, dict):
+        raise Problem("Unexpected QFX listing format.")
+    last = pages.get("lastPage", 1)
+    if (type(last) is not int or not 0 <= last <= 20
+            or pages.get("currentPage", page) != page
+            or (not allow_multiple and last > 1)):
+        raise Problem("Unsupported pagination. Check QFX directly.")
+    for row in rows:
+        if not isinstance(row, dict) or not positive(row.get("movie_id")):
+            raise Problem("Invalid movie record.")
+    return rows, last
+
+
 class QFX:
     def __init__(self, token):
         if not token or not token.isascii() or not token.isprintable():
@@ -97,25 +120,109 @@ class QFX:
                 "Accept": "application/json", "Authorization": self.token,
                 "Origin": SITE, "Referer": SITE + "/", "User-Agent": "QFXMovieTracker/1.0",
             })
-            records = payload.get("Records")
-            if payload.get("status") is not True or not isinstance(records, dict):
-                raise Problem("QFX rejected the request or changed the listing format.")
-            rows = records.get("data")
-            pages = records.get("pagination", {})
-            if not isinstance(rows, list) or not isinstance(pages, dict):
-                raise Problem("Unexpected QFX listing format.")
-            last = pages.get("lastPage", 1)
-            if (type(last) is not int or not 0 <= last <= 20
-                    or pages.get("currentPage", page) != page
-                    or (endpoint not in LISTS and last > 1)):
-                raise Problem("Unsupported pagination. Check QFX directly.")
-            for row in rows:
-                if not isinstance(row, dict) or not positive(row.get("movie_id")):
-                    raise Problem("Invalid movie record.")
-                yield row
+            rows, last = listing(payload, page, allow_multiple=endpoint in LISTS)
+            yield from rows
             if page >= last:
                 return
             page += 1
+
+
+class Guest:
+    """Read only the public listings loaded by the QFX website in a fresh browser."""
+
+    def __init__(self, page):
+        self.page = page
+        self.upcoming = None
+        self.next_visit = 0
+
+    def visit(self, url, endpoints):
+        delay = self.next_visit - time.monotonic()
+        if delay > 0:
+            time.sleep(delay)
+        self.next_visit = time.monotonic() + 2
+        responses = {}
+        expected = {f"/api/v3/external/{name}": name for name in endpoints}
+
+        def collect(response):
+            parts = urlsplit(response.url)
+            if parts.scheme != "https" or parts.netloc != API or parts.path not in expected:
+                return
+            # The movie page also loads a date-filtered subset. Never use that for an all-dates watch.
+            if expected[parts.path].startswith("movie-shows/") and parts.query:
+                return
+            if response.request.method == "GET" and response.request.frame == self.page.main_frame:
+                responses.setdefault(expected[parts.path], response)
+
+        self.page.on("response", collect)
+        try:
+            doc = self.page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            if not doc or doc.status != 200 or not self.page.url.startswith(SITE + "/"):
+                raise Problem("QFX guest page unavailable. Check the official website.")
+            deadline = time.monotonic() + 15
+            while len(responses) < len(expected) and time.monotonic() < deadline:
+                if any(r.status >= 400 for r in responses.values()):
+                    break
+                self.page.wait_for_timeout(150)
+            result = {}
+            for name in endpoints:
+                response = responses.get(name)
+                if not response:
+                    raise Problem("QFX did not show the expected guest listings. Check QFX directly.")
+                if response.status != 200:
+                    raise Problem(f"QFX guest listings unavailable (HTTP {response.status}). "
+                                  "Stop and check QFX directly.")
+                try:
+                    result[name], _ = listing(response.json())
+                except (ValueError, RecursionError):
+                    raise Problem("QFX did not return a readable listing.") from None
+            return result
+        finally:
+            self.page.remove_listener("response", collect)
+
+    def rows(self, endpoint):
+        if endpoint == LISTS[0]:
+            # The guest homepage uses a different current-movies list from the API client.
+            current = "now-showing-movies"
+            data = self.visit(SITE + "/", (current, LISTS[1]))
+            self.upcoming = data[LISTS[1]]
+            return data[current]
+        if endpoint == LISTS[1] and self.upcoming is not None:
+            rows, self.upcoming = self.upcoming, None
+            return rows
+        if re.fullmatch(r"movie-shows/[1-9][0-9]*", endpoint):
+            movie_id = endpoint.split("/")[1]
+            return self.visit(f"{SITE}/now-showing-booking/{movie_id}/1", [endpoint])[endpoint]
+        raise Problem("Unexpected guest listing request.")
+
+
+@contextmanager
+def guest_browser():
+    try:
+        from playwright.sync_api import Error, sync_playwright
+    except ImportError:
+        raise Problem(f"Install Playwright and Chromium for guest mode. See {GUIDE}") from None
+    try:
+        with ExitStack() as stack:
+            # The driver is its own subprocess. Start it without tracker settings or debug logging.
+            hidden = {k: os.environ.pop(k) for k in list(os.environ)
+                      if k.startswith("QFX_") or k in ("DEBUG", "PWDEBUG")}
+            try:
+                driver = stack.enter_context(sync_playwright())
+            finally:
+                os.environ.update(hidden)
+            # Keep unrelated application credentials out of the browser process.
+            allowed = {"PATH", "HOME", "LANG", "TMPDIR", "TMP", "TEMP", "USERPROFILE",
+                       "SYSTEMROOT", "WINDIR", "LOCALAPPDATA", "APPDATA", "PROGRAMFILES",
+                       "PROGRAMFILES(X86)", "COMSPEC", "PATHEXT", "XDG_RUNTIME_DIR"}
+            environment = {k: v for k, v in os.environ.items() if k.upper() in allowed}
+            browser = driver.chromium.launch(headless=True, chromium_sandbox=True, env=environment)
+            try:
+                context = browser.new_context(accept_downloads=False)
+                yield Guest(context.new_page())
+            finally:
+                browser.close()
+    except Error:
+        raise Problem(f"Guest browser could not load QFX. Check Chromium and network access. See {GUIDE}") from None
 
 
 @dataclass(frozen=True)
@@ -316,7 +423,7 @@ def run(api, args):
 def read_access(setup):
     if setup:
         print("QFX Movie Tracker · Access check")
-        print("Live tracking requires permission from QFX. Ask Customer Services at")
+        print("Direct API mode requires your own approved access. Ask Customer Services at")
         print("https://linktr.ee/qfxcinemas for read-only catalogue and showtime access.")
         print(f"Request template and setup instructions · {GUIDE}")
         print("This check reads the catalogue once. It sends no alerts and saves no credentials.")
@@ -334,7 +441,11 @@ def read_access(setup):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__, epilog="Run without arguments to pick a movie interactively.")
+    parser = argparse.ArgumentParser(
+        description=__doc__, allow_abbrev=False, epilog="Run without arguments to pick a movie as a guest.")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--guest", action="store_true", help="use an isolated QFX guest browser (default)")
+    modes.add_argument("--api", action="store_true", help="use your own read-only API authorization")
     parser.add_argument("--version", action="version", version=f"QFX Movie Tracker {VERSION}")
     parser.add_argument("command", choices=("demo", "setup", "list", "check", "watch"), nargs="?",
                         help="demo offline, setup to check access, list movies, check once or watch")
@@ -375,14 +486,22 @@ def main(argv=None):
         parser.error("list accepts only a title filter")
     try:
         setup = args.command == "setup"
+        if not args.api:
+            with guest_browser() as guest:
+                if setup:
+                    movies = catalogue(guest)
+                    print(f"Guest catalogue verified · {len(movies)} movies")
+                    print("Run the tracker without arguments to choose a movie.")
+                    return 0
+                return run(guest, args)
         token = read_access(setup)
         if setup:
             if not token:
-                print("Live access unchecked. Run qfx.py demo with Python to try it offline.")
+                print("Live access unchecked. Omit --api to use the guest browser.")
                 return 0
             movies = catalogue(QFX(token))
             print(f"Catalogue access verified · {len(movies)} movies")
-            print("Run the tracker without arguments to choose a movie.")
+            print("Run the tracker with --api to choose a movie in direct API mode.")
             return 0
         return run(QFX(token), args)
     except Problem as exc:

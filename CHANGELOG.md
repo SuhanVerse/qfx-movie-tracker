@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/SuhanVerse/qfx-movie-tracker/releases/tag/v1.1.0)
+
+- Guest mode is the default. Follow [the setup guide](SETUP.md) to install Playwright and Chromium locally. No personal QFX key or login is needed.
+- Run `setup` to check the guest catalogue once. The demo and offline tests still work with just Python.
+- For existing direct API setups, add `--api` explicitly. Telegram alerts still require `--telegram` and your own settings.
+- The tracker reads the full schedule and ignores date-filtered copies. It stops on unsupported pagination or denied access.
+
 ## [1.0.0](https://github.com/SuhanVerse/qfx-movie-tracker/releases/tag/v1.0.0)
 
 First packaged release. The original use case was tracking the opening of **Avengers: Doomsday** bookings at QFX.

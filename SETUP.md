@@ -1,86 +1,95 @@
 # Set up QFX Movie Tracker
 
-**First time here?** Start with the demo. Live tracking needs permission and an API authorization value from QFX. A regular ticketing login alone won't configure this tool.
+**Start with guest mode.** You don't need to contact QFX for a key, sign in or copy anything from your browser. You need Python, a local browser installation managed by Playwright, and internet access for live checks.
 
-## 1. Download and run the demo
+## 1. Download the tracker
 
-1. Download [qfx-movie-tracker.zip](https://github.com/SuhanVerse/qfx-movie-tracker/releases/latest/download/qfx-movie-tracker.zip) from the [latest release](https://github.com/SuhanVerse/qfx-movie-tracker/releases/latest) and extract it. You don't need Git or a GitHub account.
-2. Open the extracted folder containing `qfx.py`. On Windows, right-click inside the folder and select **Open in Terminal**. On macOS or Linux, open Terminal, type `cd ` with a space, drag the folder into the window and press Enter.
-3. Check your Python version and run the demo using the commands for your system.
+1. Get [qfx-movie-tracker.zip](https://github.com/SuhanVerse/qfx-movie-tracker/releases/latest/download/qfx-movie-tracker.zip) from the [latest release](https://github.com/SuhanVerse/qfx-movie-tracker/releases/latest). Extract the ZIP.
+2. Open the folder containing `qfx.py` and `requirements.txt`. On Windows, right-click inside it and choose **Open in Terminal**. On macOS or Linux, open Terminal, type `cd ` with a space, drag the folder into the window and press Enter.
+3. Check your Python version with `py --version` on Windows or `python3 --version` on macOS and Linux. If it's missing or below 3.12, [install a current Python release](https://www.python.org/downloads/) and reopen your terminal.
 
-| System | Check Python | Run the demo |
+Want to try it before installing the browser? Run `py qfx.py demo` on Windows or `python3 qfx.py demo` on macOS or Linux. It shows a simulated **Avengers: Doomsday** alert without going online.
+
+## 2. Install the guest browser
+
+Run one block from the extracted folder. The first command makes a local Python environment called `.venv`. The next two install the pinned Python packages and the Chromium browser used by [Playwright](https://playwright.dev/python/docs/intro). The final command checks the live QFX catalogue once. It sends no alerts.
+
+### Windows PowerShell
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\.venv\Scripts\python.exe qfx.py setup
+```
+
+If your Python installation uses `python` instead of `py`, use `python -m venv .venv` for the first line.
+
+### macOS or Linux
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m playwright install chromium
+.venv/bin/python qfx.py setup
+```
+
+**Guest catalogue verified** means the tracker could read the current and upcoming lists. The movie count changes throughout the week. Showtimes are checked separately when you pick a title.
+
+## 3. Choose a movie
+
+| Task | Windows | macOS or Linux |
 | --- | --- | --- |
-| Windows | `py --version` | `py qfx.py demo` |
-| macOS or Linux | `python3 --version` | `python3 qfx.py demo` |
+| Start the picker | `.\.venv\Scripts\python.exe qfx.py` | `.venv/bin/python qfx.py` |
+| Check once | `.\.venv\Scripts\python.exe qfx.py check "Avengers: Doomsday"` | `.venv/bin/python qfx.py check "Avengers: Doomsday"` |
 
-If the command is missing or the version is below 3.12, [install a current Python release](https://www.python.org/downloads/) and reopen your terminal. On Windows, `python` also works if it points to Python 3.12 or newer.
+Start the picker and enter a movie ID from the list. A unique partial title also works. Keep the computer awake and the terminal open. You can reuse the picker command any time from this folder.
 
-Look for **Offline demo** and **Booking open · Avengers: Doomsday**. This uses simulated data and sends no requests. If the demo works, installation is complete.
+For more control, add one of these to the picker command. Replace the example ID with an ID from your results.
 
-## Request access
-
-I couldn't find a public developer signup or a documented way to generate your own QFX API key. QFX decides whether it can offer this access.
-
-1. Open [QFX Cinemas' official links](https://linktr.ee/qfxcinemas) and choose **Customer Services**. You can also check [How can I contact QFX Cinemas?](https://www.qfxcinemas.com/faqs).
-2. Ask whether QFX permits automated read-only checks. You can adapt this message.
-
-> Hello QFX team, I'd like to use an independent Python tracker for personal movie alerts in Nepal. It reads your current and upcoming movie lists and checks showtimes for one movie every 60 seconds. It never books or holds seats. Do you allow this use? If so, could you provide the approved way to access the catalogue and showtimes, the required Authorization value format, and your rate limits? The project is https://github.com/SuhanVerse/qfx-movie-tracker.
-
-3. Wait for QFX to confirm permission and a compatible access method. The tracker accepts a single HTTP `Authorization` value for `website-api.qfxcinemas.com`. If QFX offers a different API or authentication method, this version may need an update.
-
-If QFX doesn't offer access, you can still use the demo and [check shows manually on QFX](https://www.qfxcinemas.com/). The project cannot issue credentials. Never paste a password, browser cookie, session token or another person's key.
-
-## 2. Verify access privately
-
-Run the command for your system.
-
-| Windows | macOS or Linux |
+| Goal | Arguments to add |
 | --- | --- |
-| `py qfx.py setup` | `python3 qfx.py setup` |
+| Find matching titles | `list "Avengers"` |
+| Watch a venue or location | `watch --id 123 --cinema "Pokhara"` |
+| Filter by date in Nepal | `watch --id 123 --date 2030-10-05` |
+| Check every five minutes | `watch --id 123 --interval 300` |
+| Wait for a movie that isn't listed yet | `watch "Avengers: Doomsday" --wait` |
 
-At the hidden prompt, paste **only the value** QFX approved. Include any prefix QFX requires and omit the literal header name `Authorization:`. Nothing appears as you paste. Press Enter.
+With `--wait`, use the full movie title. The tracker checks the catalogue every five minutes or longer. Once it finds the movie, it checks shows at the selected interval. The default is 60 seconds. Use a slower interval if needed to respect QFX's limits.
 
-- **Catalogue access verified** means the tracker could read the movie lists. Showtimes are checked separately when you pick a movie.
-- **Live access unchecked** means you skipped the prompt. Pressing Enter with an empty prompt lets you do this.
-- **HTTP 401 or 403** means QFX refused the request. Stop and confirm permission, expiry and the required value format with QFX.
+When a show opens, the tracker prints a booking link and exits. It never reserves seats or pays for tickets. Confirm the venue, date and seats on QFX. Press **Ctrl+C** to stop watching at any time.
 
-Setup never starts a watch, sends an alert or saves a key. Each new run prompts again unless a local secret manager supplies `QFX_PUBLIC_AUTH_TOKEN` in the process environment. Despite the name, treat the value as private. Keep it out of shell commands, source files, screenshots and GitHub.
+## How guest access works
 
-## 3. Pick a movie
+QFX's public website handles its own access to movie listings. Each run launches a temporary browser on your machine without your regular browser profile. The tracker reads only the public movie lists and matching showtime responses. It never extracts or replays the website's authorization header. The browser closes when the tracker exits.
 
-Run `py qfx.py` on Windows or `python3 qfx.py` on macOS or Linux. Enter the approved value when prompted. Choose a movie ID from the list and press Enter. Watching starts immediately.
-
-To check once instead, use `python3 qfx.py check "Avengers: Doomsday"`. Substitute your title. On Windows use `py` in place of `python3` throughout.
-
-| I want to… | Example |
-| --- | --- |
-| Search by part of a name | `python3 qfx.py list "Avengers"` |
-| Pick an ID from the results | `python3 qfx.py watch --id 123` |
-| Filter by venue or location | `python3 qfx.py watch --id 123 --cinema "Pokhara"` |
-| Limit shows to one date | `python3 qfx.py watch --id 123 --date 2030-10-05` |
-| Check every five minutes | `python3 qfx.py watch --id 123 --interval 300` |
-| Wait for an unlisted movie | `python3 qfx.py watch "Avengers: Doomsday" --wait` |
-
-Replace `123` with an ID from your results. All dates and times use Nepal time. A unique partial title works for a listed movie. With `--wait`, use the full title. The tracker looks for it every five minutes or longer, then checks its shows at your chosen interval. Use QFX's permitted frequency. The tracker accepts intervals from 30 to 86400 seconds.
-
-Keep your computer awake and the terminal open. The tracker exits on the first match. If you see **No matching opening** while watching, it will check again. Press **Ctrl+C** to stop. When a show appears, open the printed link and confirm the venue, date, price and seats on QFX before paying.
+Your computer contacts QFX and the services its website loads. There is no shared tracker server, central account or relay. The tracker doesn't write your choices to a database. The website may use cookies within the temporary session. Use it only where permitted.
 
 ## Optional Telegram alerts
 
-Terminal alerts work on their own. To add Telegram, [create your own bot through BotFather](https://core.telegram.org/bots/tutorial), start a private chat with it, and send it a message. Use the numeric `message.chat.id` for that conversation from your own bot's [incoming updates](https://core.telegram.org/bots/api#getupdates). Avoid pasting your bot token into a browser address bar or a third-party lookup site.
+Skip this section for terminal alerts. To add Telegram, [create your own bot through BotFather](https://core.telegram.org/bots/tutorial), start a private chat with it and send it a message. Use the numeric `message.chat.id` for that conversation from your own bot's [incoming updates](https://core.telegram.org/bots/api#getupdates). Keep the token out of your browser address bar and third-party lookup sites.
 
-Use your local secret manager to provide `QFX_TELEGRAM_TOKEN` and `QFX_TELEGRAM_CHAT` to the tracker. Add `--telegram` to a check or watch, for example `python3 qfx.py watch --id 123 --telegram`. The first opening sends the movie title, show details and booking link to that chat. The QFX authorization value goes only to QFX. If delivery fails, the opening is still printed in the terminal.
+Use your local secret manager to provide `QFX_TELEGRAM_TOKEN` and `QFX_TELEGRAM_CHAT` to the tracker. Add `--telegram` to a check or watch. The first opening sends the movie title, show details and booking link to that chat. If delivery fails, the opening is still printed in the terminal.
+
+## Optional direct API mode
+
+If you already have QFX-approved read-only access, add `--api` to use the direct client without Playwright. **Upgrading from 1.0?** The tracker now ignores `QFX_PUBLIC_AUTH_TOKEN` unless you include `--api`.
+
+Run `python3 qfx.py setup --api` or `py qfx.py setup --api`. At the hidden prompt enter only the approved Authorization value, including any required prefix. Omit the header name. You may also supply the value through a local secret manager as `QFX_PUBLIC_AUTH_TOKEN`. It goes only to the QFX API over HTTPS. Never use your password, browser cookies or someone else's key.
+
+I couldn't verify a public developer signup. For direct API permission, ask [QFX Customer Services](https://linktr.ee/qfxcinemas) whether automated read-only access to the movie catalogue and showtimes is available and what limits apply. You can skip this step for guest mode.
 
 ## Troubleshooting
 
 | What happened | What to do |
 | --- | --- |
-| Python can't find qfx.py | Extract the ZIP and open the folder that contains the script. |
-| Hidden input unavailable | Run from a regular interactive terminal. |
-| Multiple titles match | Use `list` and choose a numeric ID. |
-| No opening despite a listing | Check the cinema spelling, date and seat availability. An upcoming listing can have no bookable shows. |
-| Rate limited | Stop. Check QFX's limits before running again. |
-| The show data format changed | Use QFX directly and report the error without any credentials. |
-| No sound | Check your terminal bell settings. A visible alert still appears. |
+| Python can't find qfx.py | Extract the ZIP and open the folder containing the script. |
+| No module named venv or ensurepip | On Ubuntu, install the Python venv package for your Python version. Then repeat step 2. |
+| Playwright or Chromium missing | Repeat step 2. Use the same `.venv` Python for installation and tracking. |
+| Guest browser cannot start | Check your connection and [Playwright system requirements](https://playwright.dev/python/docs/intro). Keep browser sandboxing enabled. |
+| QFX refuses access, asks for verification or limits requests | Stop the tracker. Check [QFX directly](https://www.qfxcinemas.com/) and respect any restrictions. |
+| Incomplete listings or unsupported pagination | Guest mode needs a single page per list. If QFX changes its layout or splits results across pages, check QFX directly. |
+| No matching opening | Check the spelling, date and seat availability. An upcoming title can have no bookable shows. |
+| No sound | Check your terminal bell settings. The printed alert still appears. |
 
-Run `python3 qfx.py --version` to check your release and `python3 qfx.py --help` to see the options. To update, download the next release into a fresh folder.
+Run `python3 qfx.py --version` to check your release. To update, extract the next release into a fresh folder and repeat step 2. Keep passwords, tokens, cookies and booking details out of screenshots and issue reports.

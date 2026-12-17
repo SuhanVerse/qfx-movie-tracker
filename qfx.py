@@ -15,7 +15,7 @@ import time
 import unicodedata
 import warnings
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 GUIDE = "https://github.com/SuhanVerse/qfx-movie-tracker/blob/main/SETUP.md"
 NEPAL = timezone(timedelta(hours=5, minutes=45))
 SITE = "https://www.qfxcinemas.com"
@@ -196,7 +196,7 @@ class Guest:
 
 
 @contextmanager
-def guest_browser():
+def guest_browser(executable=None):
     try:
         from playwright.sync_api import Error, sync_playwright
     except ImportError:
@@ -215,7 +215,8 @@ def guest_browser():
                        "SYSTEMROOT", "WINDIR", "LOCALAPPDATA", "APPDATA", "PROGRAMFILES",
                        "PROGRAMFILES(X86)", "COMSPEC", "PATHEXT", "XDG_RUNTIME_DIR"}
             environment = {k: v for k, v in os.environ.items() if k.upper() in allowed}
-            browser = driver.chromium.launch(headless=True, chromium_sandbox=True, env=environment)
+            browser = driver.chromium.launch(
+                executable_path=executable, headless=True, chromium_sandbox=True, env=environment)
             try:
                 context = browser.new_context(accept_downloads=False)
                 yield Guest(context.new_page())

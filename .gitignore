@@ -11,3 +11,7 @@ __pycache__/
 *.json
 *.local
 secrets*
+/build/
+/dist/
+/release/
+*.spec

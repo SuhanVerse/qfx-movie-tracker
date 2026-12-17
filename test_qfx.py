@@ -71,6 +71,16 @@ class Transport(unittest.TestCase):
             conn.assert_called_once_with(qfx.API, timeout=15)
             self.assertEqual(conn.return_value.request.call_count, 1)
 
+    def test_access_errors_are_actionable(self):
+        for status in (401, 403):
+            with patch.object(qfx, "HTTPSConnection") as conn:
+                conn.return_value.getresponse.return_value.status = status
+                with self.assertRaises(qfx.Problem) as error:
+                    list(qfx.QFX("example").rows(qfx.LISTS[0]))
+                self.assertIn(qfx.GUIDE, str(error.exception))
+                self.assertNotIn("example", str(error.exception))
+                self.assertEqual(conn.return_value.request.call_count, 1)
+
     def test_invalid_header(self):
         for value in ["", "x\nInjected: header"]:
             with self.assertRaises(qfx.Problem):
@@ -111,6 +121,45 @@ class Cli(unittest.TestCase):
 
     def test_demo_never_uses_network(self):
         self.assertEqual(qfx.main(["demo"]), 0)
+        self.assertIn("Avengers: Doomsday", self.output.getvalue())
+        self.assertIn("simulated show", self.output.getvalue())
+        self.http.assert_not_called()
+
+    def test_setup_reads_only_catalogue(self):
+        self.http.side_effect = [payload(TITLE), payload()]
+        self.assertEqual(qfx.main(["setup"]), 0)
+        self.assertIn("Catalogue access verified", self.output.getvalue())
+        self.assertEqual(self.http.call_count, 2)
+        for call, endpoint in zip(self.http.call_args_list, qfx.LISTS):
+            self.assertEqual(call.args[0], qfx.API)
+            self.assertIn(endpoint, call.args[1])
+            self.assertEqual(len(call.args), 3)
+        self.assertNotIn("example", self.output.getvalue())
+
+    def test_setup_can_skip(self):
+        os.environ.clear()
+        with patch("sys.stdin.isatty", return_value=True), patch("qfx.getpass", return_value=""):
+            self.assertEqual(qfx.main(["setup"]), 0)
+        self.assertIn("Live access unchecked", self.output.getvalue())
+        self.http.assert_not_called()
+
+    def test_setup_rejects_whole_header(self):
+        os.environ["QFX_PUBLIC_AUTH_TOKEN"] = "Authorization: example"
+        self.assertEqual(qfx.main(["setup"]), 2)
+        self.assertNotIn("example", self.errors.getvalue())
+        self.http.assert_not_called()
+
+    def test_setup_hidden_input(self):
+        os.environ.clear()
+        self.http.side_effect = [payload(TITLE), payload()]
+        with patch("sys.stdin.isatty", return_value=True), patch("qfx.getpass", return_value="sample"):
+            self.assertEqual(qfx.main(["setup"]), 0)
+        self.assertEqual(self.http.call_args.args[2]["Authorization"], "sample")
+        self.assertNotIn("sample", self.output.getvalue() + self.errors.getvalue())
+
+    def test_setup_rejects_telegram(self):
+        with self.assertRaises(SystemExit):
+            qfx.main(["setup", "--telegram"])
         self.http.assert_not_called()
 
     def test_interactive(self):

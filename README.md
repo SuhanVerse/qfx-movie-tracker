@@ -1,67 +1,53 @@
 # QFX Movie Tracker
 
-Pick a movie and get a terminal alert when QFX Cinemas Nepal lists a bookable show. Watch all venues or narrow the search to a cinema, location and date. The tracker prints a booking link and exits after the first match.
+[Download the latest ZIP](https://github.com/SuhanVerse/qfx-movie-tracker/releases/latest/download/qfx-movie-tracker.zip) · [Setup guide](SETUP.md) · [Release notes](https://github.com/SuhanVerse/qfx-movie-tracker/releases) · [Tests](https://github.com/SuhanVerse/qfx-movie-tracker/actions/workflows/ci.yml)
 
-## Try it offline
+I built this tracker because I wanted to know when **Avengers: Doomsday** tickets went on sale at QFX in Nepal. Now you can pick any movie, narrow it down to a cinema and date, and get a booking link when a matching show opens.
 
-Use Python 3.12 or newer. There are no packages to install.
+**Live checks need read-only access from QFX.** I couldn't find a public API signup. The [access guide](SETUP.md#request-access) includes a message you can send to QFX. Anyone can run the offline demo.
 
-```sh
-git clone https://github.com/SuhanVerse/qfx-movie-tracker.git
-cd qfx-movie-tracker
-python3 qfx.py demo
-```
+## Try the original movie
+
+Download and extract the ZIP. Open a terminal in the folder containing `qfx.py`. Use Python 3.12 or newer. No extra packages are needed.
+
+| Task | Windows | macOS or Linux |
+| --- | --- | --- |
+| Try the demo | `py qfx.py demo` | `python3 qfx.py demo` |
+| Check API access | `py qfx.py setup` | `python3 qfx.py setup` |
+| Pick a movie | `py qfx.py` | `python3 qfx.py` |
+
+The demo uses a made-up cinema and time.
 
 ```text
-Offline demo · fictional show · Nepal time
-Booking open · Midnight Lanterns
+Offline demo · simulated show · Nepal time
+Booking open · Avengers: Doomsday
 2030-10-05 19:00  Example Cinema · Kathmandu
 ```
 
-## Watch a movie
+## Track a movie
 
-Live checks require an authorized read-only QFX API header value. Ask QFX for access if you need it. Keep your account password and browser cookies private. Without API access you can still run the demo and tests.
-
-```sh
-python3 qfx.py
-```
-
-Enter the header value at the hidden prompt, then type a movie title or ID from the list. Leave the terminal open and your computer awake. Press **Ctrl+C** to stop. The terminal bell may be muted on your system.
-
-For repeat use, a local secret manager can supply `QFX_PUBLIC_AUTH_TOKEN` to the process. The script sends this value only to the QFX API over HTTPS. It never writes it to a file. Keep credentials out of commands, screenshots and Git.
-
-### Examples
-
-Replace the fictional titles, venue and ID with your own choices.
+With access, run the tracker without arguments and enter a title or ID from the list. You can also use commands directly. Replace the title, venue and date with your own.
 
 ```sh
-# Find a title or its numeric ID
-python3 qfx.py list "Lanterns"
+# Find matching titles and IDs
+python3 qfx.py list "Avengers"
 
 # Check once
-python3 qfx.py check "Midnight Lanterns"
+python3 qfx.py check "Avengers: Doomsday"
 
-# Watch one venue on a specific date
-python3 qfx.py watch --id 123 --cinema "Example Cinema" --date 2030-10-05
+# Watch a venue on a particular day in Nepal
+python3 qfx.py watch "Avengers: Doomsday" --cinema "Example Cinema" --date 2030-10-05
 
-# Wait for a movie that has yet to appear in the catalogue
-python3 qfx.py watch "Midnight Lanterns" --wait
+# Wait for a title that hasn't appeared in the catalogue yet
+python3 qfx.py watch "Avengers: Doomsday" --wait
 ```
 
-A unique partial title works. When several titles match, choose an ID. With `--wait`, the tracker checks the catalogue every five minutes or longer for the full title. Once selected, it polls that movie every 60 seconds. Use `--interval 120` for slower checks. The minimum is 30 seconds.
+The tracker checks a listed movie every 60 seconds by default. Leave your terminal open and computer awake. It rings the terminal bell, prints matching shows and a booking link, then exits. [Telegram alerts](SETUP.md#optional-telegram-alerts) are optional. Press **Ctrl+C** to stop early.
 
-All times use Nepal time. The tracker skips private, disabled, unconfirmed, full and past-cutoff shows. Seats may change between the alert and checkout. Complete your purchase on QFX.
+The tracker skips private, disabled, unconfirmed, full and past-cutoff shows. Seats can change before checkout. You complete the purchase on QFX.
 
-### Optional Telegram alert
+## Development
 
-To receive one message, supply your own `QFX_TELEGRAM_TOKEN` and numeric `QFX_TELEGRAM_CHAT` through your local environment and add `--telegram` to `check` or `watch`. Start a chat with your bot first. Telegram receives the movie title, matching shows and booking link only when you enable this option and a show matches.
+Run `python3 -I -B -m unittest discover -v` for the offline tests. See the [changelog](CHANGELOG.md) for version history. When reporting a problem, share the command with private values removed, your Python version and the error text. Keep tokens, cookies and booking details out of issues.
 
-## Troubleshooting
-
-- HTTP 401 or 403 means access was refused. Verify your authorization before trying again.
-- If QFX limits requests or returns an unsupported format, the tracker stops. Check QFX directly.
-- A single check exits with code 0 for an opening, 1 for no match and 2 for an error.
-
-Run the offline tests with `python3 -I -B -m unittest discover -v`.
-
-Independent project, unaffiliated with QFX Cinemas. Use only with permission and respect the site's limits. [MIT license](LICENSE).
+Independent project, unaffiliated with QFX Cinemas or the film's creators. [MIT license](LICENSE).

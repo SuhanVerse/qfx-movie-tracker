@@ -13,6 +13,8 @@ import time
 import unicodedata
 import warnings
 
+VERSION = "1.0.0"
+GUIDE = "https://github.com/SuhanVerse/qfx-movie-tracker/blob/main/SETUP.md"
 NEPAL = timezone(timedelta(hours=5, minutes=45))
 SITE = "https://www.qfxcinemas.com"
 API = "website-api.qfxcinemas.com"
@@ -49,6 +51,9 @@ def request(host, path, headers, body=None):
     try:
         conn.request("GET" if body is None else "POST", path, body, headers)
         res = conn.getresponse()
+        if host == API and res.status in (401, 403):
+            raise Problem(f"QFX refused access (HTTP {res.status}). Check your permission and "
+                          f"read-only header before retrying. See {GUIDE}")
         if res.status == 429:
             raise Problem("Rate limited. Stop and try again later.")
         if res.status >= 500:
@@ -74,7 +79,7 @@ def request(host, path, headers, body=None):
 class QFX:
     def __init__(self, token):
         if not token or not token.isascii() or not token.isprintable():
-            raise Problem("An authorized QFX read-only header is required.")
+            raise Problem(f"Live tracking requires QFX read-only access. Run the demo or see {GUIDE}")
         self.token = token
         self.next_request = 0
 
@@ -308,9 +313,31 @@ def run(api, args):
         time.sleep(args.interval)
 
 
+def read_access(setup):
+    if setup:
+        print("QFX Movie Tracker · Access check")
+        print("Live tracking requires permission from QFX. Ask Customer Services at")
+        print("https://linktr.ee/qfxcinemas for read-only catalogue and showtime access.")
+        print(f"Request template and setup instructions · {GUIDE}")
+        print("This check reads the catalogue once. It sends no alerts and saves no credentials.")
+    token = os.environ.get("QFX_PUBLIC_AUTH_TOKEN", "").strip()
+    if not token and sys.stdin.isatty():
+        print("Enter only a QFX-approved API value. Never enter a password or browser cookie.")
+        if setup:
+            print("Press Enter to skip the live check if you do not have access.")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", GetPassWarning)
+            token = getpass("QFX Authorization value (hidden): ").strip()
+    if token.casefold().startswith(("authorization:", "cookie:")):
+        raise Problem("Enter only the approved value, without a header name.")
+    return token
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, epilog="Run without arguments to pick a movie interactively.")
-    parser.add_argument("command", choices=("demo", "list", "check", "watch"), nargs="?")
+    parser.add_argument("--version", action="version", version=f"QFX Movie Tracker {VERSION}")
+    parser.add_argument("command", choices=("demo", "setup", "list", "check", "watch"), nargs="?",
+                        help="demo offline, setup to check access, list movies, check once or watch")
     parser.add_argument("title", nargs="?", default="", help="movie title or part of it")
     parser.add_argument("--id", type=int, dest="movie_id", help="QFX movie ID instead of a title")
     parser.add_argument("--cinema", default="", help="part of a venue name or location")
@@ -319,11 +346,12 @@ def main(argv=None):
     parser.add_argument("--wait", action="store_true", help="wait for an exact title before watching")
     parser.add_argument("--telegram", action="store_true", help="send one Telegram alert on opening")
     args = parser.parse_args(argv)
+    if args.command in ("demo", "setup") and (
+            args.title or args.telegram or args.movie_id is not None or args.cinema or args.date or args.wait):
+        parser.error(f"{args.command} does not accept filters or notifications")
     if args.command == "demo":
-        if args.title or args.telegram or args.movie_id or args.cinema or args.date or args.wait:
-            parser.error("demo runs offline without filters or notifications")
-        print("Offline demo · fictional show · Nepal time")
-        movie = Movie(1, "Midnight Lanterns")
+        print("Offline demo · simulated show · Nepal time")
+        movie = Movie(1, "Avengers: Doomsday")
         row = dict(movie_id=1, ss_id=1, cine_name="Example Cinema", cine_location="Kathmandu",
                    showType=1, ss_is_active="Y", is_sch_disable="N", is_private_event="N",
                    ss_actual_start_date="2030-10-05", ss_start_show_time="19:00",
@@ -346,16 +374,24 @@ def main(argv=None):
     if args.command == "list" and (args.movie_id or args.date or args.cinema or args.telegram):
         parser.error("list accepts only a title filter")
     try:
-        token = os.environ.get("QFX_PUBLIC_AUTH_TOKEN", "").strip()
-        if not token and sys.stdin.isatty():
-            with warnings.catch_warnings():
-                warnings.simplefilter("error", GetPassWarning)
-                token = getpass("Authorized QFX read-only header (hidden): ").strip()
+        setup = args.command == "setup"
+        token = read_access(setup)
+        if setup:
+            if not token:
+                print("Live access unchecked. Run qfx.py demo with Python to try it offline.")
+                return 0
+            movies = catalogue(QFX(token))
+            print(f"Catalogue access verified · {len(movies)} movies")
+            print("Run the tracker without arguments to choose a movie.")
+            return 0
         return run(QFX(token), args)
     except Problem as exc:
         print(str(exc), file=sys.stderr)
         return 2
-    except (EOFError, GetPassWarning, KeyboardInterrupt):
+    except GetPassWarning:
+        print("Hidden input unavailable. Use an interactive terminal.", file=sys.stderr)
+        return 2
+    except (EOFError, KeyboardInterrupt):
         print("Stopped.", file=sys.stderr)
         return 130
 

@@ -2,6 +2,11 @@ name: Desktop packages
 
 on:
   workflow_dispatch:
+    inputs:
+      stage:
+        description: Attach tested packages to an existing draft (run on its version tag)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,3 +39,35 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 5
+
+  stage:
+    needs: package
+    if: inputs.stage && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Verify packages and attach to the matching draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
+          gh run download "$GITHUB_RUN_ID" --dir packages
+          win=packages/desktop-windows-latest/qfx-windows-x64.exe
+          mac=packages/desktop-macos-15/qfx-macos-arm64.zip
+          linux=packages/desktop-ubuntu-24.04/qfx-linux-x64.tar.gz
+          file "$win" | grep -F 'PE32+'
+          unzip -tq "$mac"
+          unzip -Z1 "$mac" | grep -Fx 'QFX Movie Tracker.app/Contents/MacOS/QFX Movie Tracker'
+          test "$(tar -tzf "$linux")" = 'QFX Movie Tracker'
+          for asset in "$win" "$mac" "$linux"; do
+            test -f "$asset" && test ! -L "$asset" || exit 1
+            sha256sum "$asset"
+          done
+          gh release upload "$GITHUB_REF_NAME" "$win" "$mac" "$linux"

@@ -1,4 +1,6 @@
-# Set up QFX Movie Tracker
+# Run QFX Movie Tracker from source
+
+**Just want to open the app?** Use the [desktop downloads](https://github.com/SuhanVerse/qfx-movie-tracker#download-and-open). For alerts while your computer is off, follow the [server guide](ALWAYS_ON.md). The steps below are for the command-line edition.
 
 **Start with guest mode.** You don't need to contact QFX for a key, sign in or copy anything from your browser. You need Python, a local browser installation managed by Playwright, and internet access for live checks.
 
@@ -67,7 +69,7 @@ Your computer contacts QFX and the services its website loads. There is no share
 
 ## Optional Telegram alerts
 
-Skip this section for terminal alerts. To add Telegram, [create your own bot through BotFather](https://core.telegram.org/bots/tutorial), start a private chat with it and send it a message. Use the numeric `message.chat.id` for that conversation from your own bot's [incoming updates](https://core.telegram.org/bots/api#getupdates). Keep the token out of your browser address bar and third-party lookup sites.
+Skip this section for terminal alerts. To add Telegram, [create your own bot through BotFather](https://core.telegram.org/bots/tutorial), start a private chat with it and send it a message. From the extracted folder run `python3 -I deploy/chat_id.py` (Windows uses `py -I deploy/chat_id.py`) and follow the private chat prompts. The helper finds the numeric `message.chat.id` for that conversation in your own bot's [incoming updates](https://core.telegram.org/bots/api#getupdates). Keep the token out of your browser address bar and third-party lookup sites.
 
 Use your local secret manager to provide `QFX_TELEGRAM_TOKEN` and `QFX_TELEGRAM_CHAT` to the tracker. Add `--telegram` to a check or watch. The first opening sends the movie title, show details and booking link to that chat. If delivery fails, the opening is still printed in the terminal.
 
@@ -93,3 +95,9 @@ I couldn't verify a public developer signup. For direct API permission, ask [QFX
 | No sound | Check your terminal bell settings. The printed alert still appears. |
 
 Run `python3 qfx.py --version` to check your release. To update, extract the next release into a fresh folder and repeat step 2. Keep passwords, tokens, cookies and booking details out of screenshots and issue reports.
+
+## Development
+
+Run `python3 -I -B -m unittest discover -v` for offline tests with Tkinter installed. The command-line tests alone use `python3 -I -B -m unittest discover -p test_qfx.py`. Start the desktop interface with `.venv/bin/python desktop.py` or `.\.venv\Scripts\python.exe desktop.py` on Windows.
+
+To build a native app, use a clean checkout on the target operating system with Python 3.13 and Tkinter. Install `requirements-build.txt` in a fresh virtual environment and run `python scripts/package_desktop.py` from that environment. Use a graphical session or Xvfb on Linux. The packaging script replaces previous build output, checks the window and browser with a local test page, then writes to `release/`. This check can download Chromium if there's no compatible local browser. See the [desktop workflow](https://github.com/SuhanVerse/qfx-movie-tracker/blob/main/.github/workflows/desktop.yml) for exact build steps.

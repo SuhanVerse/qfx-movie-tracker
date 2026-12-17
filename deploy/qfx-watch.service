@@ -1,0 +1,21 @@
+[Unit]
+Description=Watch one QFX movie until Telegram accepts an opening alert
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=!/var/lib/qfx-watch/sent
+
+[Service]
+Type=exec
+User=qfxwatch
+WorkingDirectory=/opt/qfx-watch
+StateDirectory=qfx-watch
+StateDirectoryMode=0700
+EnvironmentFile=/etc/qfx-watch.env
+ExecStart=/bin/sh /opt/qfx-watch/watch.sh --id ${MOVIE_ID} --interval 120 --telegram
+RemainAfterExit=yes
+Restart=no
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

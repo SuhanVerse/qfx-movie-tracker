@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/SuhanVerse/qfx-movie-tracker/releases/tag/v1.2.0)
+
+- Open a desktop app on Windows x64, Linux x64 or Apple silicon Macs. Python is included. Use a local browser or download Chromium from the window.
+- Choose a movie, wait for an upcoming title, filter by venue and date, and open QFX when a match appears.
+- Use the [always-on guide](ALWAYS_ON.md) to set up a personal Ubuntu watch with Telegram, a private chat ID helper and a systemd service.
+- The command-line interface remains available with optional Telegram and direct API modes.
+
 ## [1.1.0](https://github.com/SuhanVerse/qfx-movie-tracker/releases/tag/v1.1.0)
 
 - Guest mode is the default. Follow [the setup guide](SETUP.md) to install Playwright and Chromium locally. No personal QFX key or login is needed.

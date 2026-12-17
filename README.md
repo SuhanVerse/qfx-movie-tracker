@@ -1,68 +1,39 @@
 # QFX Movie Tracker
 
-[Download the ZIP](https://github.com/SuhanVerse/qfx-movie-tracker/releases/latest/download/qfx-movie-tracker.zip) · [Setup guide](SETUP.md) · [Releases](https://github.com/SuhanVerse/qfx-movie-tracker/releases) · [Tests](https://github.com/SuhanVerse/qfx-movie-tracker/actions/workflows/ci.yml)
+I built this to catch the moment **Avengers: Doomsday** tickets went on sale at QFX in Nepal. Now you can follow any movie and get a booking link when a matching show opens.
 
-I built this tracker to find out when **Avengers: Doomsday** tickets went on sale at QFX in Nepal. Now you can follow any movie, filter by cinema or date, and get a booking link when a show opens.
+## Download and open
 
-**No QFX login or API key is needed for guest mode.** The tracker opens QFX in a temporary Chromium browser on your computer. The website handles its own requests. The tracker reads the movie lists and showtimes the site returns. You can use it without a cloud server or Telegram account.
+**No Python installation, terminal commands or QFX login needed.** Pick your computer below. Each desktop download includes the Python runtime.
 
-## Get started
+| Computer | Download | How to open |
+| --- | --- | --- |
+| Windows 10 or 11 · x64 | [Windows app](https://github.com/SuhanVerse/qfx-movie-tracker/releases/latest/download/qfx-windows-x64.exe) | Double-click the EXE. |
+| Linux · x64, built on Ubuntu 24.04 | [Linux archive](https://github.com/SuhanVerse/qfx-movie-tracker/releases/latest/download/qfx-linux-x64.tar.gz) | Extract, then open **QFX Movie Tracker**. If needed, allow execution in the file's Properties → Permissions. |
+| macOS · Apple silicon | [Mac app](https://github.com/SuhanVerse/qfx-movie-tracker/releases/latest/download/qfx-macos-arm64.zip) | Extract the ZIP and open **QFX Movie Tracker**. |
 
-Install [Python 3.12 or newer](https://www.python.org/downloads/), extract the [latest ZIP](https://github.com/SuhanVerse/qfx-movie-tracker/releases/latest/download/qfx-movie-tracker.zip) and open a terminal in the folder containing `qfx.py`. Run the block for your system once.
+The builds have no verified publisher signature or Apple notarization. Your OS may warn or block them. Keep security controls enabled. If blocked, use the [source setup](SETUP.md). [Release notes and SHA256SUMS](https://github.com/SuhanVerse/qfx-movie-tracker/releases/latest) are available for each version.
 
-**Windows PowerShell**
+## Watch a movie
 
-```powershell
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m playwright install chromium
-.\.venv\Scripts\python.exe qfx.py setup
-```
+1. Open the app with an internet connection. It uses a fresh guest session in Edge or Chrome. If prompted, click **Download browser** to let Playwright install a local copy of Chromium.
+2. Pick a title from the list. To watch an upcoming movie that isn't listed yet, type its full title and confirm the wait when prompted.
+3. Leave the filters blank for all shows, or enter a cinema or city and a date in `YYYY-MM-DD` format. Times are in Nepal time.
+4. Click **Start watching** and keep the window open and your computer awake. Use **Check once** for a single lookup or **Stop** to end a watch.
+5. When a show opens, the tracker stops checking, sounds a bell if enabled and lists the matching times. Click **Book on QFX** to choose seats and pay. Availability can change before checkout.
 
-**macOS or Linux**
+![Desktop app showing a simulated Avengers: Doomsday opening at Example Cinema](docs/desktop.png)
 
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m playwright install chromium
-.venv/bin/python qfx.py setup
-```
+*Simulated opening. The venue, time and movie ID are examples.*
 
-When you see **Guest catalogue verified**, run the command below and pick a movie ID. Use the same command next time.
+Listed movies are checked every minute. Unlisted titles are checked every five minutes. If the list fails to load, check your connection and click **Reload**. For an incompatible local browser, choose **Browser → Download managed Chromium**. If QFX restricts access or asks for verification, stop and [check QFX directly](https://www.qfxcinemas.com/).
 
-| Windows | macOS or Linux |
-| --- | --- |
-| `.\.venv\Scripts\python.exe qfx.py` | `.venv/bin/python qfx.py` |
+## Run it your way
 
-Keep the terminal open and your computer awake. The tracker checks a listed movie every 60 seconds by default. It rings the terminal bell, prints matching shows and a booking link, then exits. Press **Ctrl+C** to stop early.
+- [Always-on server guide](ALWAYS_ON.md) — use your own Ubuntu VM and Telegram bot to get a phone message while your computer is off. Includes the original tech stack, startup, troubleshooting and shutdown.
+- [Source setup and command reference](SETUP.md) — install the [source ZIP](https://github.com/SuhanVerse/qfx-movie-tracker/releases/latest/download/qfx-movie-tracker.zip) for terminal use, offline demo, optional Telegram alerts and approved direct API access.
+- [Changelog](CHANGELOG.md) · [Offline tests](https://github.com/SuhanVerse/qfx-movie-tracker/actions/workflows/ci.yml) · [Desktop builds](https://github.com/SuhanVerse/qfx-movie-tracker/actions/workflows/desktop.yml)
 
-## Try the original movie
-
-Run `python3 qfx.py demo` or `py qfx.py demo` before installation to see an offline example. The time and cinema are made up.
-
-```text
-Offline demo · simulated show · Nepal time
-Booking open · Avengers: Doomsday
-2030-10-05 19:00  Example Cinema · Kathmandu
-```
-
-## More ways to watch
-
-Replace the movie, venue and date with your choices. On Windows, replace `.venv/bin/python` with `.\.venv\Scripts\python.exe`.
-
-```sh
-.venv/bin/python qfx.py list "Avengers"
-.venv/bin/python qfx.py check "Avengers: Doomsday"
-.venv/bin/python qfx.py watch "Avengers: Doomsday" --cinema "Pokhara" --date 2030-10-05
-.venv/bin/python qfx.py watch "Avengers: Doomsday" --wait
-```
-
-The tracker skips private, disabled, unconfirmed, full and past-cutoff shows. Seats can change before checkout. Complete your purchase on QFX.
-
-Read the [setup guide](SETUP.md) for optional Telegram alerts, direct API access and troubleshooting. Guest mode depends on the public QFX website. Use it only where permitted and respect the site's limits.
-
-## Development
-
-Run `python3 -I -B -m unittest discover -v` for the offline tests. See the [changelog](CHANGELOG.md) for version history. Keep tokens, cookies and booking details out of issues.
+Guest mode reads public movie and showtime responses on your device. It does not use your signed-in browser profile or a shared tracker account. Use it only where permitted. Keep tokens, cookies and booking details out of issues.
 
 Independent project, unaffiliated with QFX Cinemas or the film's creators. [MIT license](LICENSE).
